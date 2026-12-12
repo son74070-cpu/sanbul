@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>산불 위험 알리미</title>
+<meta name="description" content="외출 전에 우리 동네 오늘의 산불 위험을 확인하세요. 실제 날씨 예보와 AI 모델로 산불 위험 지수를 알려줍니다.">
+<meta name="theme-color" content="#1f4d3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ee,#101613);--card:light-dark(#ffffff,#18211d);--ink:light-dark(#17201c,#e9efe9);--sub:light-dark(#5b665f,#a5b2aa);--line:light-dark(#e2e0d8,#2a3530);--pine:light-dark(#1f4d3a,#163a2c);--ember:#e8590c;--cool:light-dark(#2f7d5b,#5fbf91);--l0:#2f9e44;--l1:#d99a00;--l2:#f76707;--l3:#e03131}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.15}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,4vw,env(safe-area-inset-left));padding-right:max(16px,4vw,env(safe-area-inset-right))}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ember);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.5vw,24px)}
+.small{font-size:13px;color:var(--sub)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--pine);color:#f3f7f1;padding:calc(18px + env(safe-area-inset-top)) 0 0}
+.hrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+header h1{font-size:clamp(24px,4.4vw,38px);font-weight:900;letter-spacing:-.02em}
+.loc{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.loc select{background:#2c614b;border:1px solid #4d7f68;color:#fff;border-radius:10px;padding:10px 12px;min-height:44px;font-size:16px}
+.loc button{background:#f3f7f1;color:#1f4d3a;border:0;border-radius:10px;padding:10px 14px;min-height:44px;font-weight:700}
+header p{margin:8px 0 14px;color:#cfe0d4}
+.tabs{display:flex;gap:4px;overflow-x:auto}
+.tabs button{background:transparent;border:0;border-radius:12px 12px 0 0;padding:12px 18px;min-height:44px;color:#cfe0d4;font-weight:700;white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header>
+  <div class="wrap">
+    <div class="hrow">
+      <h1>산불 위험 알리미</h1>
+      <div class="loc">
+        <select id="sido" aria-label="시도"></select>
+        <select id="sgg" aria-label="시군구"></select>
+        <button type="button" id="gps">내 위치</button>
+      </div>
+    </div>
+    <p id="sub">외출 전에 우리 동네 산불 위험을 확인하세요.</p>
+    <nav class="tabs" role="tablist">
+      <button role="tab" id="tab-0" aria-selected="true">오늘의 위험</button>
+      <button role="tab" id="tab-1" aria-selected="false">직접 바꿔보기</button>
+      <button role="tab" id="tab-2" aria-selected="false">수학 원리</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+<style>
+.view{padding-top:20px;padding-bottom:28px}
+.top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.hero{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.scene{display:block;width:100%;height:auto;aspect-ratio:16/7}
+.score{padding:16px 22px 20px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:center}
+.day{grid-column:1/-1;font-weight:700;color:var(--sub)}
+.num{font-size:clamp(56px,9vw,84px);font-weight:900;line-height:1;letter-spacing:-.03em;grid-row:span 2}
+.num small{font-size:20px;font-weight:700;color:var(--sub);margin-left:2px}
+.lvl{display:inline-flex;align-items:center;gap:8px;font-weight:900;font-size:22px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.rate{font-size:14px;color:var(--sub)}
+.meter{grid-column:1/-1;margin-top:10px}
+.meter .bar{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--l0) 0 30%,var(--l1) 30% 50%,var(--l2) 50% 70%,var(--l3) 70% 100%);position:relative}
+.meter .pin{position:absolute;top:-5px;width:4px;height:20px;border-radius:2px;background:var(--ink);transform:translateX(-50%);transition:left .25s}
+.meter .ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-top:4px}
+.wx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.wx div{background:var(--bg);border-radius:12px;padding:10px 12px}
+.wx b{display:block;font-size:13px;color:var(--sub);font-weight:500}
+.wx span{font-size:20px;font-weight:900}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:14px}
+.week button{background:var(--bg);border:2px solid transparent;border-radius:12px;padding:8px 2px;min-height:64px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
+.week button.on{border-color:var(--ink)}
+.week i{width:100%;max-width:38px;height:8px;border-radius:4px;display:block}
+.week strong{font-size:16px}
+.status{padding:14px 16px;border-radius:12px;background:light-dark(#fff4e6,#3a2a17);margin-top:12px;font-size:14px}
+</style>
+<section id="view-0" class="view wrap" role="tabpanel">
+  <div class="top">
+    <div class="card hero">
+      <svg class="scene" id="scene" viewBox="0 0 640 280" preserveAspectRatio="xMaxYMax slice" role="img" aria-label="위험도에 따라 색이 바뀌는 산과 숲 그림">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop id="sky1" offset="0" stop-color="#8ec5e8"/><stop id="sky2" offset="1" stop-color="#dff1fb"/></linearGradient>
+          <g id="tree"><path d="M0 0 L-11 26 H11 Z"/><path d="M0 12 L-14 44 H14 Z"/><rect x="-2.5" y="44" width="5" height="9" fill="#5a3b24"/></g>
+        </defs>
+        <rect width="640" height="280" fill="url(#sky)"/>
+        <circle id="sun" cx="520" cy="70" r="32" fill="#ffe066"/>
+        <path id="m1" d="M0 170 Q120 80 230 140 T470 100 T640 130 V280 H0Z" opacity=".55" fill="#5f8f74"/>
+        <path id="m2" d="M0 205 Q140 130 300 175 T640 165 V280 H0Z" fill="#3f7a57"/>
+        <g id="smoke" opacity="0">
+          <circle cx="430" cy="158" r="13" fill="#8f8a83" opacity=".55"/><circle cx="442" cy="134" r="18" fill="#a39d95" opacity=".5"/>
+          <circle cx="434" cy="104" r="22" fill="#b7b1a9" opacity=".45"/><circle cx="452" cy="72" r="26" fill="#c9c3bb" opacity=".38"/>
+          <path d="M424 178 q6 -18 10 -6 q4 -14 10 6 z" fill="#e8590c"/>
+        </g>
+        <g id="trees" fill="#1f5e3b"></g>
+        <path id="m3" d="M0 240 Q180 212 360 234 T640 228 V280 H0Z" fill="#2d5e43"/>
+      </svg>
+      <div class="score">
+        <div class="day" id="dayLabel">날씨를 불러오는 중이에요</div>
+        <div class="num" id="num">–<small>점</small></div>
+        <div class="lvl"><span class="dot" id="dot"></span><span id="lvl">불러오는 중</span></div>
+        <div class="rate" id="rate"></div>
+        <div class="meter"><div class="bar"><div class="pin" id="pin" style="left:0"></div></div>
+          <div class="ticks"><span>0</span><span>30</span><span>50</span><span>70</span><span>100</span></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2 style="font-size:20px;font-weight:900">이번 주 산불 위험</h2>
+      <p class="small" style="margin:4px 0 0">날짜를 누르면 그날의 위험을 볼 수 있어요.</p>
+      <div class="week" id="week"></div>
+      <div class="wx" id="wx" style="margin-top:14px"></div>
+      <div class="status" id="status" hidden></div>
+      <p class="small" style="margin-top:12px">위험 지수는 산불이 날 '확률'이 아니라 AI 모델의 점수예요. 실제로 산불이 난 비율은 위험 단계 옆의 발생률을 보세요. 날씨: <a href="https://open-meteo.com/" style="color:inherit">Open-Meteo.com</a> 예보</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.two h2{font-size:22px;font-weight:900;margin-bottom:6px}
+.why p{margin:4px 0 14px}
+.crow{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.4em;align-items:center;gap:8px;padding:6px 0;font-size:14px}
+.ctrack{position:relative;height:18px}
+.ctrack::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--sub)}
+.cbar{position:absolute;top:2px;height:14px;border-radius:4px;transition:all .25s}
+.cval{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.legend{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin:4px 3.9em 0 6em}
+.care{border-left:6px solid var(--l0)}
+.care .msg{font-size:18px;font-weight:700;margin:6px 0 12px}
+.care ul{margin:0;padding-left:1.2em}
+.care li{margin:6px 0}
+</style>
+<section class="wrap" style="padding-bottom:40px" id="lower">
+  <div class="two">
+    <div class="card care" id="care">
+      <h2 id="careTitle">외출 전 확인하세요</h2>
+      <div class="msg" id="careMsg"></div>
+      <ul id="tips"></ul>
+      <p class="small" style="margin-top:14px">산불을 발견하면 119 또는 산림청(1688-3119)에 위치와 크기를 알려 주세요.</p>
+    </div>
+    <div class="card why">
+      <h2>왜 이런 결과가 나왔을까요?</h2>
+      <p id="whyText"></p>
+      <div id="contrib"></div>
+      <div class="legend"><span>위험을 낮춤</span><span>위험을 높임</span></div>
+      <p class="small" style="margin-top:12px">막대 = 가중치 w × 표준화한 입력값 x. 평균풍속과 최대풍속은 거의 함께 움직이는 변수라 두 막대를 합쳐서 봐야 해요.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--line)}
+.sl label{font-weight:700;font-size:15px}
+.sl output{font-weight:900;font-variant-numeric:tabular-nums}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--ember);height:32px}
+.sl .hint{grid-column:1/-1;font-size:13px;color:var(--sub);margin-top:-4px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.presets button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:9px 14px;min-height:44px;font-size:14px;font-weight:500}
+.presets button.on{background:var(--pine);border-color:var(--pine);color:#fff}
+.simres{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+.simres .num{grid-row:auto}
+</style>
+<section id="view-1" class="view wrap" role="tabpanel" hidden>
+  <div class="top">
+    <div class="card">
+      <h2 style="font-size:20px;font-weight:900">날씨를 직접 바꿔 보세요</h2>
+      <p class="small" style="margin:4px 0 0">"습도가 더 낮아지면?", "비가 2주 동안 안 오면?"을 실험해 볼 수 있어요. 처음 값은 위에서 고른 날의 예보예요.</p>
+      <div class="presets" id="presets"></div>
+      <div id="sliders"></div>
+    </div>
+    <div class="card">
+      <div class="simres"><div class="num" id="simNum">–<small>점</small></div>
+        <div><div class="lvl"><span class="dot" id="simDot"></span><span id="simLvl"></span></div><div class="rate" id="simRate"></div></div></div>
+      <div class="meter"><div class="bar"><div class="pin" id="simPin" style="left:0"></div></div>
+        <div class="ticks"><span>0</span><span>30</span><span>50</span><span>70</span><span>100</span></div></div>
+      <p id="simWhy" style="margin-top:16px"></p>
+      <div id="simContrib"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+#view-2 h2{font-size:22px;font-weight:900;margin-bottom:8px}
+#view-2 .card{margin-bottom:20px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 0 16px}
+@media(max-width:700px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.step{background:var(--bg);border-radius:12px;padding:12px}
+.step b{display:block;font-size:13px;color:var(--sub);font-weight:500}
+.step span{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--sub);font-weight:500}
+tfoot td{font-weight:900;border-bottom:0}
+.formula{font-size:17px;background:var(--bg);border-radius:12px;padding:12px 14px;margin:10px 0;overflow-x:auto;white-space:nowrap}
+#sig{width:100%;height:260px;display:block}
+.cm{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px;max-width:520px;margin:10px 0 16px}
+.cm div{border-radius:10px;padding:12px;text-align:center}
+.cm .h{background:none;font-size:13px;color:var(--sub);padding:6px;display:flex;align-items:center;justify-content:center}
+.cm .g{background:light-dark(#dff0e6,#1d3a2c)}.cm .r{background:light-dark(#fde3d4,#43261a)}
+.cm strong{display:block;font-size:24px;font-weight:900}
+.cm em{font-style:normal;font-size:13px;color:var(--sub)}
+.mets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:600px){.mets{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mets div{background:var(--bg);border-radius:12px;padding:12px}
+.mets b{display:block;font-size:13px;color:var(--sub);font-weight:500}
+.mets span{font-size:26px;font-weight:900}
+.mets small{display:block;font-size:13px;color:var(--sub)}
+.lim li{margin:8px 0}
+</style>
+<section id="view-2" class="view wrap" role="tabpanel" hidden>
+  <div class="card">
+    <h2>지금 보고 있는 날씨로 계산하는 과정</h2>
+    <p class="small">'직접 바꿔보기' 탭의 값이 그대로 들어가요.</p>
+    <div class="steps">
+      <div class="step"><b>① 표준화한 입력 x</b><span>6개</span></div>
+      <div class="step"><b>② z = w·x + b</b><span id="sZ">0</span></div>
+      <div class="step"><b>③ σ(z)</b><span id="sP">0</span></div>
+      <div class="step"><b>④ 위험 지수</b><span id="sS">0</span></div>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>날씨 요인</th><th>입력값</th><th>평균 μ</th><th>표준편차 s</th><th>x = (값−μ)/s</th><th>가중치 w</th><th>w × x</th></tr></thead>
+      <tbody id="calcBody"></tbody>
+      <tfoot><tr><td colspan="6">편향 b 를 더한 합계 z</td><td id="zSum"></td></tr></tfoot>
+    </table></div>
+    <div class="formula" id="fx"></div>
+  </div>
+  <div class="card">
+    <h2>활성화함수: 시그모이드</h2>
+    <div class="formula">σ(z) = 1 / (1 + e<sup>−z</sup>)</div>
+    <p>z는 어떤 실수든 될 수 있지만, 시그모이드를 거치면 항상 0과 1 사이의 값이 돼요. z가 클수록 1에, 작을수록 0에 가까워지고 z = 0이면 정확히 0.5예요. 점선은 위험 단계의 경계(0.3, 0.5, 0.7)예요.</p>
+    <svg id="sig" role="img" aria-label="시그모이드 곡선과 현재 z값 위치"></svg>
+  </div>
+  <div class="card">
+    <h2>손실함수: 가중치를 준 이진 교차 엔트로피</h2>
+    <div class="formula">L = −[ 63.8 · y · log(p) + (1 − y) · log(1 − p) ]</div>
+    <p>실제 산불이 난 날(y = 1)에 모델이 p를 작게 예측할수록 −log(p)가 커져서 벌점이 커져요. 산불 난 날은 전체의 1.5%뿐이라, 그대로 두면 모델이 "항상 안 난다"고만 배워요. 그래서 산불 난 날의 벌점에 63.8배(산불 안 난 날 319,683일 ÷ 산불 난 날 5,009일)를 곱했어요.</p>
+    <p>경사하강법으로 w ← w − 0.5 × (p − y) · x 를 3,000번 반복해 손실을 0.6931에서 0.5133까지 줄였어요. 시그모이드와 교차 엔트로피를 함께 쓰면 미분 결과가 (p − y)로 깔끔해져요.</p>
+  </div>
+  <div class="card">
+    <h2>2025년 시험 결과: 처음 보는 해에도 산불 날의 77%를 잡아냈어요</h2>
+    <p class="small">학습에 쓰지 않은 2025년 32,604일(관측소×날짜)로 평가, 기준값 0.5(위험 지수 50점 이상을 '위험'으로 분류)</p>
+    <div class="cm">
+      <div class="h"></div><div class="h">예측: 산불 O</div><div class="h">예측: 산불 X</div>
+      <div class="h">실제: 산불 O</div><div class="g"><strong>333</strong><em>TP 잘 잡음</em></div><div class="r"><strong>97</strong><em>FN 놓침</em></div>
+      <div class="h">실제: 산불 X</div><div class="r"><strong>8,225</strong><em>FP 괜한 경보</em></div><div class="g"><strong>23,949</strong><em>TN 맞힘</em></div>
+    </div>
+    <div class="mets">
+      <div><b>재현율</b><span>77.4%</span><small>333 ÷ (333+97)</small></div>
+      <div><b>정확도</b><span>74.5%</span><small>(333+23,949) ÷ 32,604</small></div>
+      <div><b>정밀도</b><span>3.9%</span><small>333 ÷ (333+8,225)</small></div>
+      <div><b>AUC</b><span>0.826</span><small>0.5 = 무작위</small></div>
+    </div>
+  </div>
+  <div class="card lim">
+    <h2>이 모델의 한계</h2>
+    <ul>
+      <li><b>정확도의 함정:</b> "매일 산불 없음"이라고만 답해도 정확도는 98.7%예요. 그래서 정확도보다 산불을 놓치지 않는 재현율을 기준으로 평가했어요.</li>
+      <li><b>정밀도가 낮아요(3.9%):</b> 날씨가 위험해도 누군가 불씨를 만들지 않으면 산불은 나지 않아요. 이 모델은 '불이 붙기 쉬운 날'을 찾을 뿐이에요.</li>
+      <li><b>사람 요인이 빠져 있어요:</b> 등산객 수, 주말·휴일, 성묘철 같은 요인은 입력에 없어요.</li>
+      <li><b>학습 데이터와 예보 데이터가 달라요:</b> 모델은 기상청 관측값으로 학습했고, 앱은 Open-Meteo 예보값(1시간 간격)을 써요. 최소습도는 1시간 간격 값이라 관측값보다 조금 높게 나와 위험이 약간 낮게 계산될 수 있어요.</li>
+      <li><b>바람 해석:</b> 평균풍속과 최대풍속은 상관계수 0.90으로 거의 같이 움직여서 가중치를 나눠 가졌어요.</li>
+    </ul>
+    <p class="small">학습 데이터: 산림청 국가산불정보시스템 산불통계(2015~2025), 기상청 기상자료개방포털 종관기상관측(ASOS) 일자료 · 앱 날씨: Open-Meteo.com (CC BY 4.0)</p>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const REG=[["서울","강남구",37.497,127.063],["서울","강동구",37.55,127.147],["서울","강북구",37.643,127.011],["서울","강서구",37.561,126.823],["서울","관악구",37.467,126.945],["서울","광진구",37.547,127.086],["서울","구로구",37.494,126.856],["서울","금천구",37.461,126.901],["서울","노원구",37.652,127.075],["서울","도봉구",37.669,127.032],["서울","동대문구",37.582,127.055],["서울","동작구",37.499,126.952],["서울","마포구",37.559,126.908],["서울","서대문구",37.578,126.939],["서울","서초구",37.473,127.031],["서울","성동구",37.551,127.041],["서울","성북구",37.606,127.017],["서울","송파구",37.506,127.115],["서울","양천구",37.525,126.856],["서울","영등포구",37.522,126.91],["서울","용산구",37.531,126.98],["서울","은평구",37.619,126.927],["서울","종로구",37.595,126.977],["서울","중구",37.56,126.996],["서울","중랑구",37.598,127.093],["부산","강서구",35.137,128.891],["부산","금정구",35.259,129.091],["부산","기장군",35.298,129.201],["부산","남구",35.125,129.094],["부산","동구",35.128,129.045],["부산","동래구",35.206,129.079],["부산","부산진구",35.165,129.043],["부산","북구",35.229,129.023],["부산","사상구",35.158,128.987],["부산","사하구",35.086,128.97],["부산","서구",35.103,129.015],["부산","수영구",35.161,129.111],["부산","연제구",35.182,129.083],["부산","영도구",35.079,129.065],["부산","중구",35.105,129.032],["부산","해운대구",35.194,129.154],["대구","군위군",36.17,128.648],["대구","남구",35.835,128.585],["대구","달서구",35.828,128.529],["대구","달성군",35.76,128.498],["대구","동구",35.934,128.686],["대구","북구",35.929,128.577],["대구","서구",35.875,128.55],["대구","수성구",35.834,128.661],["대구","중구",35.866,128.594],["인천","강화군",37.713,126.402],["인천","계양구",37.557,126.735],["인천","남구",37.453,126.665],["인천","남동구",37.431,126.726],["인천","동구",37.483,126.639],["인천","부평구",37.497,126.721],["인천","서구",37.56,126.652],["인천","연수구",37.395,126.648],["인천","옹진군",37.523,125.667],["인천","중구",37.469,126.482],["광주","광산구",35.165,126.753],["광주","남구",35.094,126.857],["광주","동구",35.117,126.95],["광주","북구",35.193,126.925],["광주","서구",35.136,126.851],["대전","대덕구",36.412,127.44],["대전","동구",36.324,127.475],["대전","서구",36.28,127.345],["대전","유성구",36.377,127.333],["대전","중구",36.281,127.411],["울산","남구",35.515,129.329],["울산","동구",35.525,129.426],["울산","북구",35.61,129.38],["울산","울주군",35.546,129.188],["울산","중구",35.571,129.308],["세종","세종시",36.561,127.259],["경기","가평군",37.819,127.45],["경기","고양시덕양구",37.656,126.879],["경기","고양시일산동구",37.68,126.797],["경기","고양시일산서구",37.68,126.728],["경기","과천시",37.434,127.003],["경기","광명시",37.445,126.865],["경기","광주시",37.403,127.301],["경기","구리시",37.599,127.131],["경기","군포시",37.343,126.921],["경기","김포시",37.682,126.626],["경기","남양주시",37.663,127.244],["경기","동두천시",37.917,127.078],["경기","부천시",37.504,126.789],["경기","성남시분당구",37.379,127.106],["경기","성남시수정구",37.435,127.104],["경기","성남시중원구",37.433,127.164],["경기","수원시권선구",37.261,126.98],["경기","수원시영통구",37.275,127.057],["경기","수원시장안구",37.314,127.003],["경기","수원시팔달구",37.278,127.016],["경기","시흥시",37.386,126.784],["경기","안산시단원구",37.278,126.683],["경기","안산시상록구",37.316,126.871],["경기","안성시",37.035,127.303],["경기","안양시동안구",37.4,126.955],["경기","안양시만안구",37.404,126.911],["경기","양주시",37.809,127.001],["경기","양평군",37.518,127.579],["경기","여주시",37.302,127.616],["경기","연천군",38.097,127.024],["경기","오산시",37.163,127.051],["경기","용인시기흥구",37.267,127.121],["경기","용인시수지구",37.333,127.072],["경기","용인시처인구",37.203,127.253],["경기","의왕시",37.362,126.99],["경기","의정부시",37.736,127.068],["경기","이천시",37.21,127.481],["경기","파주시",37.856,126.81],["경기","평택시",37.015,126.993],["경기","포천시",37.97,127.25],["경기","하남시",37.523,127.206],["경기","화성시",37.168,126.869],["강원","강릉시",37.709,128.832],["강원","고성군",38.377,128.4],["강원","동해시",37.507,129.056],["강원","삼척시",37.278,129.122],["강원","속초시",38.176,128.52],["강원","양구군",38.178,128.001],["강원","양양군",38.005,128.595],["강원","영월군",37.204,128.5],["강원","원주시",37.308,127.93],["강원","인제군",38.069,128.263],["강원","정선군",37.379,128.739],["강원","철원군",38.244,127.414],["강원","춘천시",37.89,127.74],["강원","태백시",37.172,128.98],["강원","평창군",37.557,128.483],["강원","홍천군",37.745,128.074],["강원","화천군",38.138,127.685],["강원","횡성군",37.509,128.077],["충북","괴산군",36.77,127.83],["충북","단양군",36.995,128.388],["충북","보은군",36.49,127.729],["충북","영동군",36.16,127.814],["충북","옥천군",36.32,127.657],["충북","음성군",36.976,127.614],["충북","제천시",37.06,128.141],["충북","증평군",36.787,127.605],["충북","진천군",36.871,127.44],["충북","청주시상당구",36.592,127.585],["충북","청주시서원구",36.548,127.439],["충북","청주시청원구",36.721,127.491],["충북","청주시흥덕구",36.647,127.369],["충북","충주시",37.015,127.896],["충남","계룡시",36.292,127.234],["충남","공주시",36.48,127.075],["충남","금산군",36.119,127.478],["충남","논산시",36.191,127.158],["충남","당진시",36.904,126.652],["충남","보령시",36.34,126.591],["충남","부여군",36.246,126.857],["충남","서산시",36.785,126.463],["충남","서천군",36.107,126.704],["충남","아산시",36.807,126.98],["충남","예산군",36.671,126.784],["충남","천안시동남구",36.764,127.221],["충남","천안시서북구",36.893,127.162],["충남","청양군",36.431,126.853],["충남","태안군",36.707,126.279],["충남","홍성군",36.57,126.626],["전북","고창군",35.449,126.616],["전북","군산시",35.949,126.719],["전북","김제시",35.807,126.896],["전북","남원시",35.423,127.442],["전북","무주군",35.939,127.713],["전북","부안군",35.678,126.642],["전북","순창군",35.434,127.09],["전북","완주군",35.919,127.215],["전북","익산시",36.023,126.989],["전북","임실군",35.598,127.237],["전북","장수군",35.658,127.544],["전북","전주시덕진구",35.859,127.113],["전북","전주시완산구",35.792,127.12],["전북","정읍시",35.603,126.906],["전북","진안군",35.829,127.43],["전남","강진군",34.62,126.772],["전남","고흥군",34.598,127.315],["전남","곡성군",35.217,127.264],["전남","광양시",35.02,127.655],["전남","구례군",35.237,127.503],["전남","나주시",34.989,126.72],["전남","담양군",35.292,126.995],["전남","목포시",34.803,126.39],["전남","무안군",34.954,126.425],["전남","보성군",34.814,127.163],["전남","순천시",34.995,127.389],["전남","신안군",34.81,126.042],["전남","여수시",34.695,127.652],["전남","영광군",35.279,126.45],["전남","영암군",34.797,126.626],["전남","완도군",34.295,126.778],["전남","장성군",35.33,126.769],["전남","장흥군",34.675,126.922],["전남","진도군",34.437,126.211],["전남","함평군",35.113,126.535],["전남","해남군",34.559,126.511],["전남","화순군",35.008,127.034],["경북","경산시",35.834,128.809],["경북","경주시",35.827,129.236],["경북","고령군",35.737,128.307],["경북","구미시",36.207,128.355],["경북","김천시",36.061,128.078],["경북","문경시",36.691,128.149],["경북","봉화군",36.934,128.913],["경북","상주시",36.43,128.067],["경북","성주군",35.907,128.233],["경북","안동시",36.58,128.78],["경북","영덕군",36.482,129.318],["경북","영양군",36.696,129.145],["경북","영주시",36.871,128.598],["경북","영천시",36.016,128.943],["경북","예천군",36.654,128.422],["경북","울릉군",37.502,130.864],["경북","울진군",36.904,129.312],["경북","의성군",36.362,128.615],["경북","청도군",35.673,128.787],["경북","청송군",36.357,129.057],["경북","칠곡군",36.015,128.463],["경북","포항시남구",35.958,129.438],["경북","포항시북구",36.165,129.234],["경남","거제시",34.87,128.623],["경남","거창군",35.733,127.904],["경남","고성군",35.016,128.291],["경남","김해시",35.272,128.845],["경남","남해군",34.818,127.942],["경남","밀양시",35.499,128.79],["경남","사천시",35.049,128.037],["경남","산청군",35.369,127.884],["경남","양산시",35.402,129.041],["경남","의령군",35.392,128.277],["경남","진주시",35.205,128.13],["경남","창녕군",35.508,128.493],["경남","창원시마산합포구",35.135,128.486],["경남","창원시마산회원구",35.232,128.537],["경남","창원시성산구",35.196,128.672],["경남","창원시의창구",35.309,128.65],["경남","창원시진해구",35.129,128.737],["경남","통영시",34.825,128.374],["경남","하동군",35.137,127.779],["경남","함안군",35.291,128.431],["경남","함양군",35.552,127.722],["경남","합천군",35.577,128.142],["제주","서귀포시",33.324,126.581],["제주","제주시",33.443,126.529]];
+const M={f:["최고기온","평균습도","최소습도","평균풍속","최대풍속","무강수일수"],
+ mu:[19.048113596885663,69.67485309154522,45.3886590984687,1.9448172421864411,4.690791272960221,5.849789954787922],
+ sd:[9.56000560509869,15.815699661502794,19.511346303229562,1.3634444769211658,2.1845787995551373,8.21577640717109],
+ w:[0.15592623432305977,-0.4707077418792183,-0.9425768366583234,-0.23827110116129366,0.2090358607750443,0.3672899284797904],
+ b:-0.9159701704627028};
+const SL=[
+ {id:"t",n:"최고기온",u:"°C",min:-15,max:40,st:0.1,h:"그날 가장 더웠을 때 기온"},
+ {id:"ha",n:"평균습도",u:"%",min:10,max:100,st:0.1,h:"하루 평균 공기 중 수분"},
+ {id:"hm",n:"최소습도",u:"%",min:0,max:100,st:1,h:"하루 중 가장 건조했을 때의 습도"},
+ {id:"wa",n:"평균풍속",u:"m/s",min:0,max:10,st:0.1,h:"하루 평균 바람 세기"},
+ {id:"wm",n:"최대풍속",u:"m/s",min:0,max:20,st:0.1,h:"하루 중 가장 셌던 바람"},
+ {id:"dr",n:"무강수일수",u:"일",min:0,max:60,st:1,h:"비(1mm 이상)가 안 온 지 며칠째인지"}];
+const PRE=[
+ {n:"2023년 4월 2일 대전 (산불 발생일)",v:[22.8,26.8,15,3.8,7.3,10]},
+ {n:"비 온 다음 날 (2023년 4월 6일 대전)",v:[10.1,88.5,82,2.0,4.1,0]},
+ {n:"평범한 봄날 (대전 4월 중간값)",v:[20.8,55.6,26.5,1.8,4.6,3]}];
+const LV=[{n:"낮음",c:"--l0",r:0.18,x:0.1},{n:"보통",c:"--l1",r:1.03,x:0.8},{n:"높음",c:"--l2",r:2.89,x:2.2},{n:"매우 높음",c:"--l3",r:5.22,x:4.0}];
+const WD=["일","월","화","수","목","금","토"];
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+let days=[], sel=0, sim=PRE[0].v.slice(), preset=-1, place=null;
+
+const sig=z=>1/(1+Math.exp(-z));
+const level=p=>p>=0.7?3:p>=0.5?2:p>=0.3?1:0;
+const fmt=(v,d=2)=>(v>=0?"+":"−")+Math.abs(v).toFixed(d);
+const r1=v=>Math.round(v*10)/10;
+const mix=(a,b,t)=>{const h=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16));const A=h(a),B=h(b);return"#"+A.map((x,i)=>Math.round(x+(B[i]-x)*t).toString(16).padStart(2,"0")).join("")};
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+function model(v){const x=v.map((a,i)=>(a-M.mu[i])/M.sd[i]);const c=x.map((a,i)=>a*M.w[i]);const z=c.reduce((a,b)=>a+b,0)+M.b;return{x,c,z,p:sig(z)}}
+
+// ---------- 지역 선택 ----------
+const SIDO=[...new Set(REG.map(r=>r[0]))];
+$("sido").innerHTML=SIDO.map(s=>`<option>${s}</option>`).join("");
+function fillSgg(s,pick){const list=REG.filter(r=>r[0]===s);$("sgg").innerHTML=list.map(r=>`<option>${r[1]}</option>`).join("");if(pick)$("sgg").value=pick;}
+function choose(s,g){$("sido").value=s;fillSgg(s,g);const r=REG.find(x=>x[0]===s&&x[1]===$("sgg").value);place={name:r[0]+" "+r[1],lat:r[2],lon:r[3]};store.set("place",JSON.stringify([r[0],r[1]]));load();}
+$("sido").addEventListener("change",()=>choose($("sido").value));
+$("sgg").addEventListener("change",()=>choose($("sido").value,$("sgg").value));
+$("gps").addEventListener("click",()=>{
+  if(!navigator.geolocation){status("이 브라우저는 위치 기능을 지원하지 않아요.");return;}
+  status("현재 위치를 확인하는 중이에요…");
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const {latitude:la,longitude:lo}=pos.coords;
+    let best=REG[0],bd=1e9;for(const r of REG){const d=(r[2]-la)**2+((r[3]-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;best=r;}}
+    choose(best[0],best[1]);
+  },()=>status("위치 권한이 없어서 현재 위치를 쓸 수 없어요. 위에서 지역을 직접 골라 주세요."),{timeout:10000});
+});
+function status(t){const s=$("status");s.hidden=!t;s.textContent=t||"";}
+
+// ---------- 날씨 불러오기 (Open-Meteo, 1시간 간격 → 하루 단위로 계산) ----------
+async function load(){
+  $("sub").textContent=place.name+"의 산불 위험이에요.";
+  status("날씨 예보를 불러오는 중이에요…");
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&wind_speed_unit=ms&timezone=Asia%2FSeoul&past_days=60&forecast_days=7`;
+  try{
+    const res=await fetch(u); if(!res.ok)throw new Error(res.status);
+    const j=await res.json(); days=toDaily(j.hourly);
+    const t=today(); let i=days.findIndex(d=>d.date===t); if(i<0)i=Math.max(0,days.length-7);
+    days=days.slice(i,i+7); sel=0; status(""); renderWeek(); pick(0);
+  }catch(e){
+    status("날씨를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요. 그동안 '직접 바꿔보기' 탭에서 날씨를 넣어 볼 수 있어요.");
+    $("dayLabel").textContent="날씨를 불러오지 못했어요";
+  }
+}
+function toDaily(h){
+  const g={};h.time.forEach((t,k)=>{const d=t.slice(0,10);(g[d]=g[d]||{T:[],H:[],W:[],P:0}); const o=g[d];
+    if(h.temperature_2m[k]!=null)o.T.push(h.temperature_2m[k]); if(h.relative_humidity_2m[k]!=null)o.H.push(h.relative_humidity_2m[k]);
+    if(h.wind_speed_10m[k]!=null)o.W.push(h.wind_speed_10m[k]); o.P+=h.precipitation[k]||0;});
+  const keys=Object.keys(g).sort(); let run=0;
+  return keys.map(d=>{const o=g[d];run=o.P<1?run+1:0;const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+    return{date:d,v:[r1(Math.max(...o.T)),r1(avg(o.H)),Math.round(Math.min(...o.H)),r1(avg(o.W)),r1(Math.max(...o.W)),Math.min(60,run)],rain:r1(o.P)}});
+}
+function renderWeek(){
+  $("week").innerHTML=days.map((d,i)=>{const p=model(d.v).p,L=level(p),dt=new Date(d.date+"T00:00");
+    return `<button type="button" data-i="${i}" class="${i===sel?"on":""}" aria-label="${dt.getMonth()+1}월 ${dt.getDate()}일 위험 ${LV[L].n}">
+     <span>${i===0?"오늘":WD[dt.getDay()]}</span><strong>${Math.round(p*100)}</strong><i style="background:var(${LV[L].c})"></i></button>`}).join("");
+}
+$("week").addEventListener("click",e=>{const b=e.target.closest("button");if(b)pick(+b.dataset.i);});
+function pick(i){sel=i;const d=days[i];sim=d.v.slice();preset=-1;
+  document.querySelectorAll("#week button").forEach((b,k)=>b.classList.toggle("on",k===i));
+  const dt=new Date(d.date+"T00:00");
+  $("dayLabel").textContent=`${i===0?"오늘":i===1?"내일":WD[dt.getDay()]+"요일"} · ${dt.getMonth()+1}월 ${dt.getDate()}일 · ${place.name}`;
+  const v=d.v;
+  $("wx").innerHTML=[["최고기온",v[0]+"°C"],["최소습도",v[2]+"%"],["평균습도",v[1]+"%"],["최대풍속",v[4]+"m/s"],["강수량",d.rain+"mm"],["비 안 온 날",v[5]+"일째"]]
+    .map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join("");
+  renderMain(v,i);renderSim();
+}
+
+// ---------- 화면 그리기 ----------
+function reasons(v,c){
+  return [{v:c[2],t:`하루 중 가장 건조할 때 습도가 ${v[2]}%까지 떨어져요. 마른 낙엽은 작은 불씨에도 바로 불이 붙어요.`},
+   {v:c[1],t:`하루 종일 공기가 건조해요(평균습도 ${v[1]}%).`},
+   {v:c[5],t:`비가 안 온 지 ${v[5]}일째라 산 전체가 바싹 말라 있어요.`},
+   {v:c[3]+c[4],t:`순간적으로 센 바람(최대 ${v[4]}m/s)이 불어 불씨가 멀리 날아갈 수 있어요.`},
+   {v:c[0],t:`기온이 높아(최고 ${v[0]}°C) 낙엽이 더 빨리 말라요.`}].filter(r=>r.v>0.05).sort((a,b)=>b.v-a.v);
+}
+function bars(c){const mx=Math.max(1,...c.map(Math.abs));
+  return M.f.map((n,i)=>{const v=c[i],wd=Math.abs(v)/mx*50;
+   const st=v>=0?`left:50%;width:${wd}%;background:var(--ember)`:`right:50%;width:${wd}%;background:var(--cool)`;
+   return `<div class="crow"><span>${n}</span><div class="ctrack"><div class="cbar" style="${st}"></div></div><span class="cval">${fmt(v)}</span></div>`}).join("");}
+const TIPS={base:["산에 갈 때 라이터, 성냥, 담배는 가져가지 마세요.","산 근처에서 쓰레기나 나뭇가지를 태우지 마세요."],
+ mid:["논·밭두렁이나 영농부산물을 태우는 일은 다음으로 미뤄 주세요.","산에서 취사나 캠프파이어는 하지 마세요."],
+ high:["성묘할 때도 촛불, 향, 라이터는 쓰지 마세요.","입산통제구역이나 폐쇄된 등산로에는 들어가지 마세요.","연기를 보면 작은 불이라도 바로 119에 신고해 주세요."]};
+
+function renderMain(v,i){
+  const {c,p}=model(v),L=level(p),lv=LV[L],s=Math.round(p*100),R=reasons(v,c);
+  $("num").innerHTML=s+"<small>점</small>"; $("lvl").textContent="산불 위험 "+lv.n; $("dot").style.background=`var(${lv.c})`;
+  $("rate").textContent=`이 단계였던 날 실제 산불 발생률 ${lv.r}% (평균 1.32%의 ${lv.x}배)`;
+  $("pin").style.left=Math.min(99.5,Math.max(0.5,p*100))+"%";
+  const dry=Math.min(1,Math.max(0,(p-0.15)/0.75));
+  [["sky1","stop-color","#8ec5e8","#f2a65a"],["sky2","stop-color","#dff1fb","#fbe3c0"],["sun","fill","#ffe066","#ff8c42"],["m1","fill","#5f8f74","#9c8a5a"],["m2","fill","#3f7a57","#8a7a45"],["m3","fill","#2d5e43","#6e5a35"],["trees","fill","#1f5e3b","#7a6a32"]]
+   .forEach(([id,a,c0,c1])=>$(id).setAttribute(a,mix(c0,c1,dry)));
+  $("smoke").setAttribute("opacity",L===3?0.9:L===2?0.45:0);
+  $("contrib").innerHTML=bars(c);
+  $("whyText").textContent=R.length?"가장 큰 이유: "+R[0].t:"위험을 크게 올리는 날씨 요인이 없어요. 공기가 촉촉한 편이에요.";
+  const when=i===0?"오늘은":i===1?"내일은":"이날은", why=R.slice(0,2).map(r=>r.t).join(" ");
+  $("care").style.borderLeftColor=`var(${lv.c})`;
+  $("careTitle").textContent=["외출해도 비교적 안전해요","외출 전, 불씨만 조심하세요","외출할 때 더 조심하세요","외출할 때 정말 조심하세요"][L];
+  $("careMsg").textContent=[`${when} 비교적 안전한 날이에요. 그래도 산에서는 늘 불씨를 조심해 주세요.`,
+    `${when} 조금 건조한 날이에요. 산에서 불을 쓰는 일은 피해 주세요.`+(R[0]?" "+R[0].t:""),
+    `${when} 이런 날씨라서 평소보다 더 조심해 주세요. `+why,
+    `${when} 산불이 나기 아주 쉬운 날이에요. `+why+" 작은 불씨 하나도 큰 산불이 될 수 있어요."][L];
+  $("tips").innerHTML=[...TIPS.base,...(L>=1?TIPS.mid:[]),...(L>=2?TIPS.high:[])].map(t=>`<li>${t}</li>`).join("");
+}
+
+$("presets").innerHTML=PRE.map((p,i)=>`<button type="button" data-i="${i}">${p.n}</button>`).join("");
+$("sliders").innerHTML=SL.map(s=>`<div class="sl"><label for="s-${s.id}">${s.n}</label><output id="o-${s.id}"></output>
+ <input type="range" id="s-${s.id}" min="${s.min}" max="${s.max}" step="${s.st}"><div class="hint">${s.h}</div></div>`).join("");
+function renderSim(){
+  SL.forEach((sl,i)=>{$("s-"+sl.id).value=sim[i];$("o-"+sl.id).textContent=sim[i]+" "+sl.u;});
+  document.querySelectorAll("#presets button").forEach((b,i)=>b.classList.toggle("on",i===preset));
+  const {x,c,z,p}=model(sim),L=level(p),lv=LV[L],s=Math.round(p*100),R=reasons(sim,c);
+  $("simNum").innerHTML=s+"<small>점</small>"; $("simLvl").textContent="산불 위험 "+lv.n; $("simDot").style.background=`var(${lv.c})`;
+  $("simRate").textContent=`실제 산불 발생률 ${lv.r}% (평균의 ${lv.x}배)`; $("simPin").style.left=Math.min(99.5,Math.max(0.5,p*100))+"%";
+  $("simWhy").textContent=R.length?"가장 큰 이유: "+R[0].t:"위험을 크게 올리는 날씨 요인이 없어요.";
+  $("simContrib").innerHTML=bars(c);
+  $("calcBody").innerHTML=M.f.map((n,i)=>`<tr><td>${n}</td><td>${sim[i]}</td><td>${M.mu[i].toFixed(2)}</td><td>${M.sd[i].toFixed(2)}</td><td>${fmt(x[i])}</td><td>${fmt(M.w[i],3)}</td><td>${fmt(c[i])}</td></tr>`).join("")
+    +`<tr><td>편향 b</td><td></td><td></td><td></td><td></td><td></td><td>${fmt(M.b)}</td></tr>`;
+  $("zSum").textContent=fmt(z); $("sZ").textContent=z.toFixed(2); $("sP").textContent=p.toFixed(3); $("sS").textContent=s+"점";
+  $("fx").innerHTML=`σ(${z.toFixed(2)}) = 1 / (1 + e<sup>${(-z).toFixed(2)}</sup>) = ${p.toFixed(3)} → 위험 지수 ${s}점, ${lv.n}`;
+  if(!$("view-2").hidden)drawSig(z,p);
+}
+SL.forEach((sl,i)=>$("s-"+sl.id).addEventListener("input",e=>{
+  sim[i]=parseFloat(e.target.value); preset=-1;
+  if(i===1&&sim[2]>sim[1])sim[2]=Math.floor(sim[1]); if(i===2&&sim[2]>sim[1])sim[1]=sim[2];
+  if(i===3&&sim[3]>sim[4])sim[4]=sim[3]; if(i===4&&sim[3]>sim[4])sim[3]=sim[4];
+  renderSim();}));
+$("presets").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;preset=+b.dataset.i;sim=PRE[preset].v.slice();renderSim();});
+
+function drawSig(z,p){
+  const svg=$("sig"),W=svg.clientWidth||600,H=260,pl=40,pr=14,pt=14,pb=34;
+  const X=v=>pl+(v+6)/12*(W-pl-pr),Y=v=>pt+(1-v)*(H-pt-pb);
+  let d="";for(let v=-6;v<=6.001;v+=0.1)d+=(d?"L":"M")+X(v).toFixed(1)+" "+Y(sig(v)).toFixed(1);
+  const zc=Math.max(-6,Math.min(6,z));
+  const th=[0.3,0.5,0.7].map(t=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" stroke-dasharray="4 4"/><text x="${pl-6}" y="${Y(t)+4}" text-anchor="end" font-size="12" fill="var(--sub)">${t}</text>`).join("");
+  const xt=[-6,-4,-2,0,2,4,6].map(v=>`<text x="${X(v)}" y="${H-12}" text-anchor="middle" font-size="12" fill="var(--sub)">${v}</text>`).join("");
+  const right=X(zc)>W-170,lx=right?X(zc)-12:X(zc)+12;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  svg.innerHTML=`${th}<line x1="${pl}" x2="${W-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--sub)"/>
+   <text x="${pl-6}" y="${Y(0)+4}" text-anchor="end" font-size="12" fill="var(--sub)">0</text><text x="${pl-6}" y="${Y(1)+4}" text-anchor="end" font-size="12" fill="var(--sub)">1</text>${xt}
+   <path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2"/>
+   <line x1="${X(zc)}" x2="${X(zc)}" y1="${Y(0)}" y2="${Y(p)}" stroke="var(--ember)" stroke-dasharray="3 3"/>
+   <circle cx="${X(zc)}" cy="${Y(p)}" r="7" fill="var(--ember)" stroke="var(--card)" stroke-width="2"/>
+   <text x="${lx}" y="${p>0.6?Y(p)+26:Y(p)-12}" text-anchor="${right?"end":"start"}" font-size="14" font-weight="700" fill="var(--ink)">z = ${z.toFixed(2)}, σ(z) = ${p.toFixed(3)}</text>`;
+}
+
+const trees=[[40,206],[78,198],[118,202],[160,192],[205,200],[250,206],[300,210],[345,202],[390,206],[470,198],[512,194],[560,200],[600,196]];
+$("trees").innerHTML=trees.map(([x,y],i)=>`<use href="#tree" x="${x}" y="${y-30}" style="transform-origin:${x}px ${y}px;transform:scale(${0.9+((i*7)%5)/10})"/>`).join("");
+
+const VIEWS=[["view-0","lower"],["view-1"],["view-2"]];
+function show(k){VIEWS.forEach((vs,j)=>{$("tab-"+j).setAttribute("aria-selected",j===k);vs.forEach(v=>$(v).hidden=j!==k);});
+  if(k===2){const r=model(sim);drawSig(r.z,r.p);} try{history.replaceState(null,"",["#today","#simulate","#math"][k])}catch(e){}}
+[0,1,2].forEach(j=>$("tab-"+j).addEventListener("click",()=>show(j)));
+const ro=new ResizeObserver(()=>{if(!$("view-2").hidden){const r=model(sim);drawSig(r.z,r.p);}});ro.observe($("sig"));
+
+let saved=null;try{saved=JSON.parse(store.get("place"))}catch(e){}
+const start=saved&&REG.find(r=>r[0]===saved[0]&&r[1]===saved[1])?saved:["대전","서구"];
+renderSim(); show({"#simulate":1,"#math":2}[location.hash]||0); choose(start[0],start[1]);
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
